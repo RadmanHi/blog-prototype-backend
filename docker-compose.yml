@@ -1,0 +1,71 @@
+services:
+  postgres-blog:
+    container_name: postgres-blog
+    image: postgres:16-alpine
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: changemeinprod!
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres-blog-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - blog-net
+
+  app:
+    container_name: blog-app
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    depends_on:
+      postgres-blog:
+        condition: service_healthy
+
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-blog:5432/postgres
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: changemeinprod!
+
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+    ports:
+      - "8080:8080"
+
+    networks:
+      - blog-net
+
+  adminer:
+    container_name: adminer
+    image: adminer:latest
+    restart: unless-stopped
+
+    ports:
+      - "8888:8080"
+
+    networks:
+      - blog-net
+
+volumes:
+  postgres-blog-data:
+
+networks:
+  blog-net:
+    driver: bridge
